@@ -1,6 +1,6 @@
 # River Suir water-quality monitor: one-page summary
 
-**Abdulrasaq Adam Olayinka**, MSc Soil Science · github.com/Priest98/suir-wq · Live map: priest98.github.io/suir-wq
+**Abdulrasaq Adam Olayinka**, B.Sc. Agriculture; M.Sc. Soil Science (thesis submitted, award pending) · github.com/Priest98/suir-wq · Live map: priest98.github.io/suir-wq
 
 **Question.** Across the 168 river waterbodies of the Suir catchment (3,553 km², Tipperary,
 Kilkenny and Waterford), which land uses go with failing the WFD "Good" status objective?
