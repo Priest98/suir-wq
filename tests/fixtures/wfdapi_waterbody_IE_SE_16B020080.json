@@ -1,0 +1,86 @@
+{
+ "Catchment": [
+  {
+   "Name": "Suir",
+   "Code": "16"
+  }
+ ],
+ "Subcatchment": [
+  {
+   "Name": "Blackwater[Kilmacow]_SC_010",
+   "Code": "16_29"
+  }
+ ],
+ "Code": "IE_SE_16B020080",
+ "Name": "BLACKWATER (KILMACOW)_010",
+ "Type": "River",
+ "Tier1Risk": "Not at risk",
+ "Easting": 255410.02,
+ "Northing": 128068.78,
+ "Latitude": 52.4017868,
+ "Longitude": -7.186634,
+ "Status": [
+  {
+   "Code": "SW 2016-2021",
+   "Status": [
+    {
+     "Status": "Good",
+     "Name": "Ecological Status or Potential",
+     "ParentId": null
+    },
+    {
+     "Status": "Moderate",
+     "Name": "Nitrate",
+     "ParentId": "x"
+    }
+   ]
+  },
+  {
+   "Code": "SW 2019-2024",
+   "Status": [
+    {
+     "Status": "Good",
+     "Name": "Ecological Status or Potential",
+     "ParentId": null
+    },
+    {
+     "Status": "Moderate",
+     "Name": "Nitrate",
+     "ParentId": "x"
+    }
+   ]
+  },
+  {
+   "Code": "SW 2007-2009",
+   "Status": [
+    {
+     "Status": "Good",
+     "Name": "Ecological Status or Potential",
+     "ParentId": null
+    }
+   ]
+  }
+ ],
+ "Trends": [
+  {
+   "Id": 75170,
+   "ParameterName": "Ammonia-Total (as N)",
+   "StationName": "Br to W of Mullinavat",
+   "Type": "Mean",
+   "Status": "High",
+   "Period": "Annual",
+   "TrendDesc": "Upwards",
+   "DistanceToThreshold": "Far"
+  },
+  {
+   "Id": 75172,
+   "ParameterName": "Total Oxidised Nitrogen (as N)",
+   "StationName": "Br to W of Mullinavat",
+   "Type": "Mean",
+   "Status": "Moderate",
+   "Period": "Annual",
+   "TrendDesc": "Downwards",
+   "DistanceToThreshold": "Far"
+  }
+ ]
+}

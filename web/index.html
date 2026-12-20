@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Suir water-quality monitor</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root { --ink:#1d2a33; --muted:#5b6b76; --line:#dfe5e9; --panel:#ffffff; --accent:#1f6f8b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); }
+  #app { display:grid; grid-template-columns: 360px 1fr; height:100%; }
+  aside { overflow-y:auto; border-right:1px solid var(--line); background:var(--panel); padding:20px 20px 28px; }
+  h1 { font-size:19px; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--muted); margin:0 0 16px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:22px 0 8px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:12px; }
+  select { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; }
+  .legend { margin-top:10px; }
+  .legend .row { display:flex; align-items:center; gap:8px; margin:3px 0; font-size:13px; }
+  .sw { width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.15); }
+  .ramp { height:10px; border-radius:3px; margin:6px 0 2px; }
+  .ramp-labels { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:5px 4px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  td.num, th.num { text-align:right; }
+  .note { color:var(--muted); font-size:12.5px; }
+  .note p { margin:6px 0; }
+  #map { height:100%; }
+  .maplibregl-popup-content { font-size:13px; padding:10px 12px; min-width:220px; }
+  .popup h3 { margin:0 0 2px; font-size:14px; }
+  .popup .code { color:var(--muted); font-size:12px; margin-bottom:6px; }
+  .popup dl { display:grid; grid-template-columns:auto auto; gap:2px 12px; margin:0; }
+  .popup dt { color:var(--muted); } .popup dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  a { color:var(--accent); }
+  @media (max-width: 760px) { #app { grid-template-columns:1fr; grid-template-rows: 55% 45%; } aside { order:2; border-right:0; border-top:1px solid var(--line);} }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>River Suir water-quality monitor</h1>
+    <p class="sub">168 river waterbodies in WFD catchment 16 (Tipperary, Kilkenny, Waterford). EPA ecological status joined to land cover and Sentinel-2 winter soil exposure.</p>
+
+    <div class="stats" id="stats"></div>
+
+    <h2>Map layer</h2>
+    <select id="layer" aria-label="Map layer">
+      <option value="status">WFD ecological status (2019–2024)</option>
+      <option value="winter_bare_pct">Winter bare soil on farmland (%)</option>
+      <option value="pct_cropland">Cropland share (%)</option>
+      <option value="pct_farmland">Farmland share (%)</option>
+      <option value="pct_tree_cover">Tree cover share (%)</option>
+      <option value="summer_ndvi">Summer NDVI on farmland</option>
+    </select>
+    <div class="legend" id="legend"></div>
+
+    <h2>Land use vs status</h2>
+    <table id="tests"><thead><tr><th>Indicator</th><th class="num">Below Good</th><th class="num">Good+</th><th class="num">ρ</th></tr></thead><tbody></tbody></table>
+    <p class="note">Medians per sub-basin. ρ is the Spearman correlation with status rank (Bad 1 … High 5); negative means more of it goes with worse status.</p>
+
+    <h2>Method and limits</h2>
+    <div class="note" id="method">
+      <p>Units are EPA river sub-basins: the land draining to each waterbody. Status and pressures from the EPA WFD layers; land cover from ESA WorldCover 2021; bare soil is the share of clear Sentinel-2 observations (Nov–Feb) with NDVI below 0.25 on grassland and cropland pixels.</p>
+      <p>Winter bare soil turned out to be rare on this mostly grassland catchment and does not separate good from poor waterbodies. Its patchy pattern may partly reflect which Sentinel-2 tiles were clear on which days.</p>
+      <p>Associations, not causes. Neighbouring sub-basins are not independent, so p-values are optimistic. EPA marks "significant pressures" mainly on waterbodies already at risk, so the pressure flag is not used as evidence here.</p>
+      <p>Data: EPA Ireland (CC BY 4.0), ESA WorldCover (CC BY 4.0), Copernicus Sentinel-2. Code: <a href="https://github.com/Priest98/suir-wq">github.com/Priest98/suir-wq</a></p>
+    </div>
+  </aside>
+  <div id="map"></div>
+</div>
+<script>
+const STATUS_COLORS = { High:"#2b6cb0", Good:"#2f9e44", Moderate:"#f2c014", Poor:"#f08c00", Bad:"#d9480f" };
+const RAMPS = {
+  winter_bare_pct: { stops:["#f7f4ea","#e8c98a","#c98b3a","#8a4b1a"], fmt:v=>v.toFixed(2)+"%" },
+  pct_cropland:    { stops:["#f5f5ef","#d6dc9c","#9fb34f","#5c7a1f"], fmt:v=>v.toFixed(0)+"%" },
+  pct_farmland:    { stops:["#f5f5ef","#cfe3b6","#7fb069","#2d6a3e"], fmt:v=>v.toFixed(0)+"%" },
+  pct_tree_cover:  { stops:["#f3f6f4","#b9dbc7","#5fa880","#1f5f45"], fmt:v=>v.toFixed(0)+"%" },
+  summer_ndvi:     { stops:["#f5f3e6","#c7dd9a","#6fae55","#2b6a2e"], fmt:v=>v.toFixed(2) },
+};
+const LABELS = { pct_farmland:"Farmland", pct_cropland:"Cropland", pct_tree_cover:"Tree cover",
+  pct_built_up:"Built-up", winter_bare_pct:"Winter bare soil", summer_ndvi:"Summer NDVI" };
+let data, ranges = {};
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: "https://tiles.openfreemap.org/styles/positron",
+  center: [-7.6, 52.5], zoom: 8.3,
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass:false }), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit:"metric" }));
+
+function quantile(sorted, q) { const i = (sorted.length - 1) * q, lo = Math.floor(i); return sorted[lo] + (sorted[Math.ceil(i)] - sorted[lo]) * (i - lo); }
+
+function colorExpr(layer) {
+  if (layer === "status") return ["match", ["get","status"], ...Object.entries(STATUS_COLORS).flat(), "#ccc"];
+  const [lo, hi] = ranges[layer], s = RAMPS[layer].stops, n = s.length - 1;
+  const interp = ["interpolate", ["linear"], ["get", layer]];
+  s.forEach((c, i) => interp.push(lo + (hi - lo) * i / n, c));
+  return ["case", ["==", ["typeof", ["get", layer]], "number"], interp, "#e9ecef"];
+}
+
+function legend(layer) {
+  const el = document.getElementById("legend");
+  if (layer === "status") {
+    const counts = {}; data.features.forEach(f => counts[f.properties.status] = (counts[f.properties.status]||0)+1);
+    el.innerHTML = Object.entries(STATUS_COLORS).filter(([k]) => counts[k])
+      .map(([k,c]) => `<div class="row"><span class="sw" style="background:${c}"></span>${k} <span class="note">(${counts[k]})</span></div>`).join("")
+      + `<div class="row"><span class="sw" style="background:transparent;border:2px solid #1d2a33"></span>EPA agricultural pressure</div>`;
+  } else {
+    const [lo, hi] = ranges[layer], r = RAMPS[layer];
+    el.innerHTML = `<div class="ramp" style="background:linear-gradient(90deg,${r.stops.join(",")})"></div>
+      <div class="ramp-labels"><span>${r.fmt(lo)}</span><span>${r.fmt(hi)}</span></div>
+      <div class="note">Colour range clipped to the 5th–95th percentile.</div>`;
+  }
+}
+
+function setLayer(layer) {
+  map.setPaintProperty("fill", "fill-color", colorExpr(layer));
+  map.setPaintProperty("pressure", "line-opacity", layer === "status" ? 0.9 : 0);
+  legend(layer);
+}
+
+function fmt(v, key) { if (v === null || v === undefined) return "–"; if (key === "summer_ndvi") return v.toFixed(2); return v.toFixed(key === "winter_bare_pct" ? 2 : 1) + "%"; }
+
+Promise.all([fetch("data/subbasins.geojson").then(r => r.json()), fetch("data/results.json").then(r => r.json())])
+.then(([gj, res]) => {
+  data = gj;
+  Object.keys(RAMPS).forEach(k => {
+    const v = gj.features.map(f => f.properties[k]).filter(x => typeof x === "number").sort((a,b) => a-b);
+    ranges[k] = v.length ? [quantile(v, .05), quantile(v, .95)] : [0, 1];
+  });
+  if (!gj.features.some(f => typeof f.properties.winter_bare_pct === "number")) {
+    document.querySelectorAll('#layer option[value="winter_bare_pct"], #layer option[value="summer_ndvi"]').forEach(o => o.disabled = true);
+  }
+  const s = res.summary;
+  document.getElementById("stats").innerHTML = [
+    [s.n_waterbodies, "river waterbodies"],
+    [Math.round(s.pct_below_good) + "%", "below Good status"],
+    [Math.round(s.catchment_area_km2).toLocaleString() + " km²", "catchment area"],
+    [s.status_counts.Poor || 0, "at Poor status"],
+  ].map(([b, t]) => `<div class="stat"><b>${b}</b><span>${t}</span></div>`).join("");
+  const tb = document.querySelector("#tests tbody");
+  tb.innerHTML = res.indicators_vs_status.map(r => {
+    const f = r.indicator === "summer_ndvi" ? (v => v.toFixed(2)) : r.indicator === "winter_bare_pct" ? (v => v.toFixed(2) + "%") : (v => v.toFixed(1) + "%");
+    return `<tr><td>${LABELS[r.indicator] || r.indicator}</td><td class="num">${f(r.median_below_good)}</td><td class="num">${f(r.median_good_or_better)}</td><td class="num">${r.spearman_rho.toFixed(2)}</td></tr>`;
+  }).join("");
+
+  map.on("load", () => {
+    map.addSource("sb", { type:"geojson", data:gj, promoteId:"code" });
+    const firstLabel = (map.getStyle().layers.find(l => l.type === "symbol") || {}).id;
+    map.addLayer({ id:"fill", type:"fill", source:"sb", paint:{ "fill-color":"#ccc", "fill-opacity":["case",["boolean",["feature-state","hover"],false],0.92,0.78] } }, firstLabel);
+    map.addLayer({ id:"outline", type:"line", source:"sb", paint:{ "line-color":"#ffffff", "line-width":0.6 } }, firstLabel);
+    map.addLayer({ id:"pressure", type:"line", source:"sb", filter:["==",["get","agri_pressure"],true], paint:{ "line-color":"#1d2a33", "line-width":1.4, "line-opacity":0.9 } }, firstLabel);
+    const b = new maplibregl.LngLatBounds();
+    const walk = c => typeof c[0] === "number" ? b.extend(c) : c.forEach(walk);
+    gj.features.forEach(f => walk(f.geometry.coordinates));
+    map.fitBounds(b, { padding:24, duration:0 });
+    setLayer(document.getElementById("layer").value);
+
+    let hovered = null;
+    map.on("mousemove", "fill", e => { map.getCanvas().style.cursor = "pointer";
+      if (hovered !== null) map.setFeatureState({ source:"sb", id:hovered }, { hover:false });
+      hovered = e.features[0].id; map.setFeatureState({ source:"sb", id:hovered }, { hover:true }); });
+    map.on("mouseleave", "fill", () => { map.getCanvas().style.cursor = "";
+      if (hovered !== null) map.setFeatureState({ source:"sb", id:hovered }, { hover:false }); hovered = null; });
+    map.on("click", "fill", e => {
+      const p = e.features[0].properties;
+      const rows = ["pct_farmland","pct_cropland","pct_tree_cover","winter_bare_pct","summer_ndvi"]
+        .filter(k => k in p).map(k => `<dt>${LABELS[k]}</dt><dd>${fmt(p[k] === "null" ? null : p[k], k)}</dd>`).join("");
+      new maplibregl.Popup({ maxWidth:"280px" }).setLngLat(e.lngLat).setHTML(
+        `<div class="popup"><h3>${p.name}</h3><div class="code">${p.code} · ${p.area_km2.toFixed(1)} km²</div>
+         <dl><dt>Status</dt><dd><span class="sw" style="display:inline-block;vertical-align:-2px;background:${STATUS_COLORS[p.status]}"></span> ${p.status}</dd>
+         <dt>EPA agri pressure</dt><dd>${p.agri_pressure ? "Yes" : "No"}</dd>${rows}</dl></div>`).addTo(map);
+    });
+  });
+});
+document.getElementById("layer").addEventListener("change", e => setLayer(e.target.value));
+</script>
+</body>
+</html>

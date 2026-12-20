@@ -1,0 +1,22 @@
+# Study area: River Suir catchment (WFD catchment 16), South Eastern River Basin District
+catchment_code: "16"
+waterbody_prefix: "IE_SE_16"
+
+# Analysis CRS: Irish Transverse Mercator. EPA WFS layers arrive in TM65 Irish Grid (EPSG:29902).
+source_crs: "EPSG:29902"
+analysis_crs: "EPSG:2157"
+
+# Sentinel-2 L2A (Earth Search STAC, AWS open data)
+stac_url: "https://earth-search.aws.element84.com/v1"
+s2_collection: "sentinel-2-l2a"
+s2_resolution_m: 40
+winter_window: "2025-11-01/2026-02-28"   # soil exposure season (closed period for slurry spreading)
+summer_window: "2026-05-01/2026-08-31"   # peak growing season
+max_cloud_pct: 60
+bare_ndvi_threshold: 0.25
+
+# ESA WorldCover 2021 v200 (10 m), anonymous COGs on AWS
+worldcover_url: "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif"
+
+# Ecological status scale (WFD). Objective is "Good" or better.
+status_order: {High: 5, Good: 4, Moderate: 3, Poor: 2, Bad: 1}

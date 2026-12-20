@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: suir
+      POSTGRES_USER: suir
+      POSTGRES_PASSWORD: suir_local_only
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    environment:
+      DATABASE_URL: postgresql+psycopg2://suir:suir_local_only@db:5432/suir
+    ports: ["8000:8000"]
+    depends_on: [db]
+volumes:
+  pgdata:
