@@ -129,6 +129,6 @@ qfield/       field form setup
 tests/        unit tests on real EPA fixtures + synthetic rasters; PostGIS integration tests
 ```
 
-Author: Abdulrasaq Adam Olayinka, MSc Soil Science (University of Ilorin). The companion project
+Author: Abdulrasaq Adam Olayinka — B.Sc. Agriculture (University of Ilorin, 2022); M.Sc. Soil Science (Soil Survey), thesis submitted, award pending. The companion project
 [niger-ldm](https://github.com/Priest98/niger-ldm) uses the same pipeline pattern for land
 degradation in Niger State, Nigeria.
